@@ -1,8 +1,10 @@
 ﻿namespace StockHistoryImporter.Stooq;
 
 using Microsoft.Playwright;
+using Newtonsoft.Json.Linq;
 using StockHistoryImporter.Python;
 using System.Diagnostics;
+using TradingApp.Persistence.LogFiles;
 
 internal static class DataImporter
 {
@@ -32,6 +34,14 @@ internal static class DataImporter
         Console.WriteLine($"Clicking button with text '{downloadDailyButtonText}'.");
         await page.ClickAsync($"a:has-text(\"{downloadDailyButtonText}\")", new PageClickOptions { Timeout = DefaultClickTimeout });
         await page.FillCaptcha();
+
+        await page.ClickAsync($"a:has-text(\"Setting Files Content\")", new PageClickOptions { Timeout = DefaultClickTimeout });
+        await page.ClickAsync($"a:has-text(\"Select All\")", new PageClickOptions { Timeout = DefaultClickTimeout });
+        await page.ClickAsync($"input:has-text(\"Save configuration\")", new PageClickOptions { Timeout = DefaultClickTimeout });
+        //await SendStooqSetFileContentRequestPlaywright(context);
+
+        await SendStooqGetDataRequestPlaywright(date, filePath, context);
+
         var cookies = await context.CookiesAsync();
         // only needed cookies, without this we can get 400 Bad Request from stooq because of too big headers size
         var neededCookies = new[] { "uid", "FCCDCF", "cookie_uu", "_gid", "__gads", "__gpi", "__eoi", "PHPSESSID", "_ga", "_ga_MLFKCBGX9C", "FCNEC", "privacy" };
@@ -51,6 +61,7 @@ internal static class DataImporter
             // ignore, browser will be open
         }
 
+        return;
         using var http = new HttpClient();
         await SendStooqSetFileContentRequest(http, cookieHeader);
         await SendStooqGetDataRequest(date, filePath, http, cookieHeader);
@@ -104,6 +115,26 @@ internal static class DataImporter
             await page.Locator("#cpt_2").Locator("a:has-text(\"Close\")").ClickAsync(new LocatorClickOptions { Timeout = DefaultClickTimeout });
     }
 
+    private static async Task SendStooqSetFileContentRequestPlaywright(IBrowserContext context)
+    {
+        var data = new Dictionary<string, string>
+        {
+            ["d"] = "53 59 1 3 39 52 25 70 71 26 28 69 27 18 23 16 38 34 35 33 36 32 37 79 77 75 78 74 80 73 76 66 55 57 65 54 56 58 68 67 22 17 20 21 19 10 13 11 8 15 4 102 9 7 14 6 64 30 40 94 98 84 41 42 82 62 44 45 43 99 81 100 85 95 51 46 101 96 92 61 88 72 97 47 93 90 63 91 60 87 86 89 48 83 49 50",
+            ["h"] = "1 3",
+            ["5"] = "1 3"
+        };
+
+        var response = await context.APIRequest.PostAsync(
+            StooqSetFileContentUrl,
+            new() {
+                DataObject = data,
+            });
+
+        var text = await response.TextAsync();
+
+        Console.WriteLine($"Stooq SetFileContent response: '{text}'");
+    }
+
     private static async Task SendStooqSetFileContentRequest(HttpClient http, string? cookieHeader = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, StooqSetFileContentUrl);
@@ -134,5 +165,35 @@ internal static class DataImporter
         response.EnsureSuccessStatusCode();
         await File.WriteAllBytesAsync(filePath, contentBytes);
         Console.WriteLine($"File for date '{date:yyyy-MM-dd}' downloaded to '{filePath}' (size {contentBytes.Length}).");
+    }
+
+    private static async Task SendStooqGetDataRequestPlaywright(
+        DateTimeOffset date,
+        string filePath,
+        IBrowserContext context)
+    {
+        var dateString = date.ToString("yyyyMMdd");
+
+        var response = await context.APIRequest.GetAsync(
+            $"https://stooq.com/db/d/?d={dateString}&t=d");
+
+        var bytes = await response.BodyAsync();
+
+        var preview = System.Text.Encoding.UTF8.GetString(
+            bytes[..Math.Min(bytes.Length, 100)]);
+
+        Console.WriteLine(
+            $"Stooq GetData for date '{date:yyyy-MM-dd}' response: {response.Status} '{preview}'");
+
+        await File.WriteAllBytesAsync(filePath, bytes);
+
+        if (bytes.Length < 2 * 1024 * 1024 && date.DayOfWeek != DayOfWeek.Saturday && date.DayOfWeek != DayOfWeek.Sunday)
+        {
+            LogToFileAndConsole.Log($"File for date {date:yyyy-MM-dd} is too small ({bytes.Length} bytes). If it was normal working day than probably something went wrong and stooq thinks it was done by a robot.", ConsoleColor.Red);
+            return;
+        }
+
+        Console.WriteLine(
+            $"File for date '{date:yyyy-MM-dd}' downloaded to '{filePath}' (size {bytes.Length}).");
     }
 }

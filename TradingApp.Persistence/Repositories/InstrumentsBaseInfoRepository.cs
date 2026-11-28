@@ -1,8 +1,10 @@
 ﻿namespace TradingApp.Persistence.Repositories;
 
+using Microsoft.EntityFrameworkCore;
 using Trading.Domain.Models.Instruments;
 using Trading.Domain.Repositories;
 using TradingApp.Persistence.Data;
+using TradingApp.Persistence.Entities.Instruments;
 
 public class InstrumentsBaseInfoRepository : IInstrumentsBaseInfoRepository
 {
@@ -13,14 +15,30 @@ public class InstrumentsBaseInfoRepository : IInstrumentsBaseInfoRepository
         InstrumentsBaseInfoDb = instrumentsBaseInfoDb;
     }
 
-    public void Add(InstrumentBaseInfo instrumentBaseInfo)
+    public Task Add(InstrumentBaseInfo instrumentBaseInfo)
     {
-        InstrumentsBaseInfoDb.InstrumentsBaseInfo.Add(instrumentBaseInfo);
-        InstrumentsBaseInfoDb.SaveChanges();
+        InstrumentsBaseInfoDb.InstrumentsBaseInfo.Add(instrumentBaseInfo.ToEntity());
+        return InstrumentsBaseInfoDb.SaveChangesAsync();
     }
 
-    public IEnumerable<InstrumentBaseInfo> GetAll()
+    public Task<List<InstrumentBaseInfo>> GetAll(string? search = null)
     {
-        return InstrumentsBaseInfoDb.InstrumentsBaseInfo.ToList();
+        if (string.IsNullOrEmpty(search))
+        {
+            return InstrumentsBaseInfoDb.InstrumentsBaseInfo.Select(x => x.ToDomain()).ToListAsync();
+        }
+
+        return InstrumentsBaseInfoDb.InstrumentsBaseInfo
+            .Where(x => x.Ticker.Contains(search.ToUpper()) || x.Name.Contains(search.ToUpper()))
+            .Select(x => x.ToDomain()).ToListAsync();
+    }
+
+    public Task<InstrumentBaseInfo?> GetByTicker(string ticker)
+    {
+        ticker = ticker.ToUpper();
+        return InstrumentsBaseInfoDb.InstrumentsBaseInfo
+            .Where(x => x.Ticker == ticker)
+            .Select(x => x.ToDomain())
+            .SingleOrDefaultAsync();
     }
 }

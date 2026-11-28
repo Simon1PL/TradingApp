@@ -17,14 +17,15 @@ namespace TradingApp.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "9.0.16");
 
-            modelBuilder.Entity("Trading.Domain.Models.Instruments.InstrumentBaseInfo", b =>
+            modelBuilder.Entity("TradingApp.Persistence.Entities.Instruments.InstrumentBaseInfoEntity", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("Country")
-                        .HasColumnType("INTEGER");
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Exchange")
                         .IsRequired()
@@ -38,10 +39,14 @@ namespace TradingApp.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("Type")
-                        .HasColumnType("INTEGER");
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Ticker")
+                        .IsUnique();
 
                     b.ToTable("InstrumentsBaseInfo");
                 });

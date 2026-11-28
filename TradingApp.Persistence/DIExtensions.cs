@@ -9,23 +9,46 @@ namespace TradingApp.Persistence;
 
 public static class DIExtensions
 {
-    public static IServiceCollection AddInstrumentsPersistenceAndApplyMigrations(
-        this IServiceCollection services,
-        string databasePath = SqlLiteDbPaths.InstrumentsBaseInfoDBPath)
+    public static IServiceCollection AddInstrumentsInfoPersistenceAndApplyMigrations(
+        this IServiceCollection services)
     {
         services.AddDbContext<InstrumentsBaseInfoDbContext>(
             options => options.UseSqlite(
-                $"Data Source={databasePath}"));
+                $"Data Source={SqlLiteDbPaths.InstrumentsBaseInfoDBPath}"));
+
+        services.AddDbContext<InstrumentsPriceHistoryDbContext>(
+            options => options.UseSqlite(
+                $"Data Source={SqlLiteDbPaths.InstrumentsPriceHistoryDBPath}"));
 
         services.AddScoped<IInstrumentsBaseInfoRepository, InstrumentsBaseInfoRepository>();
 
         var options = new DbContextOptionsBuilder<InstrumentsBaseInfoDbContext>()
-            .UseSqlite($"Data Source={databasePath}")
+            .UseSqlite($"Data Source={SqlLiteDbPaths.InstrumentsBaseInfoDBPath}")
             .Options;
 
         using var instrumentsBaseInfoDb = new InstrumentsBaseInfoDbContext(options);
         //instrumentsBaseInfoDb.Database.EnsureCreated();
         instrumentsBaseInfoDb.Database.Migrate();
+
+        return services;
+    }
+
+    public static IServiceCollection AddInstrumentsPriceHistoryPersistenceAndApplyMigrations(
+        this IServiceCollection services)
+    {
+        services.AddDbContext<InstrumentsPriceHistoryDbContext>(
+            options => options.UseSqlite(
+                $"Data Source={SqlLiteDbPaths.InstrumentsPriceHistoryDBPath}"));
+
+        services.AddScoped<IInstrumentsPriceHistoryRepository, InstrumentsPriceHistoryRepository>();
+
+        var options = new DbContextOptionsBuilder<InstrumentsPriceHistoryDbContext>()
+            .UseSqlite($"Data Source={SqlLiteDbPaths.InstrumentsPriceHistoryDBPath}")
+            .Options;
+
+        using var instrumentsPriceHistoryDb = new InstrumentsPriceHistoryDbContext(options);
+        //instrumentsPriceHistoryDb.Database.EnsureCreated();
+        instrumentsPriceHistoryDb.Database.Migrate();
 
         return services;
     }

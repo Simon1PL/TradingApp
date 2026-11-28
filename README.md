@@ -12,28 +12,24 @@
 - [5. Notatki i tier lista spółek, w przyszłości, współdzielenie?](#5-notatki-i-tier-lista-spółek-w-przyszłości-współdzielenie)
 - [Słownik](#słownik)
 
-TO DO
--Exchange tez jako enum? przeniesc mapping enumów do projektu importera ze stooq?
--Zapisać dane historyczne (ceny).
--Pathy zawierające C:\\Users\\sxz04011... fajnie by bylo moc ustawic naraz wszystkie na jakis konkretny folder.
-...
 
+TO DO:
+nadpisywac dane nowymi plikami az do godziny po 12 kolejnego dnia.
+biezaca cena co 15 min?
 
-
-# 1. Przechowywanie danych 
+# 1. Przechowywanie danych
+## 1.0 Miejsce przechowywania danych
+public const string MainDirectoryWithDataPath = "C:\\Users\\sxz04011\\Desktop\\Trade\\TradingApp\\Database";
+Za zapis do bazy danych i plików odpowiada projekt `TradingApp.Persistence`.
 ## 1.1 Ceny instrumentów
 Na ten moment pliki, wychodzą najłatwiej i najtaniej
-Folder `database`:
-  -  `availableTickers.txt` - plik z wszytskimi wspieranymi tickerami, zawiera dwie kolumny, `ticker` oraz `instrumentId`.
-  -  `instruments`:
-    - `basicInfo`:
-      - `<INSTRUMENT_ID>.txt` - plik z podstawowymi informacjami o danym instrumencie, zawiera kolumny `instrumentId`, `ticker`, `name`, `country`, `exchange`, `type`.
-    - `details`:
-      - `<INSTRUMENT_ID>.txt` - plik z szczegółowymi informacjami o danym instrumencie, zawiera kolumny `instrumentId`, `ticker`, `name`, `country`, `shortDescription`, `longDescription`, `categories` i wiele więcej.
-  - `dailyPriceHistory` - w przyszłości podział na lata (że foldery 2025, 2026...), na ten moment niepotrzebne:
+Folder `Database`:
+  -  `InstrumentsBaseInfo.db` - plik SQLite z wszytskimi wspieranymi instrumentami.
+  -  `Instruments.db` - plik SQLite z instrumentami, zawiera dodatkowe kolumny `shortDescription`, `longDescription`, `categories` i więcej..
+  - `dailyPriceHistory`: (na ten moment per dzień, może kiedyś będą częstsze).
   ### Pytanie, jak się liczy dzień dla akcji w różnych krajach, po prostu UTC? Bedzie sie zgadzało z danymi z innych miejsc?
     - `perInstrument`:
-      - `<INSTRUMENT_ID>_<TICKER>.txt` - plik z cenami (na ten moment na kazdy dzień, może kiedyś będą częstsze). Kolumny: `date` (YYYYMMDD), `endPrice`, `maxPrice`, `minPrice`, `startPrice`.
+      - `<INSTRUMENT_ID>_<TICKER>.txt` - plik z cenami. Kolumny: `date` (YYYYMMDD), `endPrice`, `maxPrice`, `minPrice`, `startPrice`.
     - `perDay`:
       - `<DATE_YYYYMMDD>.txt` - plik z cenami wszystkich instrumentów z danego dnia. Kolumny: `instrumentId`, `ticker`(dla ludzi, program nie używa), `endPrice`, `maxPrice`, `minPrice`, `startPrice`.
   - `otherData.txt` - plik z małymi danymi potrzebnymi do działania aplikacji. Wiersze:
@@ -49,6 +45,10 @@ Chcemy przechowywać to lokalnie, ale w przyszłości opcja żeby przechowywać 
 ## 2.1 Ceny instrumentów
 Dane pobieramy z `https://stooq.com/db/`. `https://stooq.com/db/h` - dane historyczne.
 Projekt StockHistoryImporter --> Stooq --> DataImporter
+  ### Jak zaimportować dane od zera historyczne:
+  - pobrać dane dzienne z `https://stooq.pl/db/h/` plus stworzyć pliki `ticker-name.csv` z danymi z 'Preferred folders structure' znajdującymi się ponieżej na tej stronie.
+  - zapisać pobrane pliki odpowiednio w `TradingApp\DownloadedFiles\PriceHistory\PerInstrument\<COUNTRY>\<EXCHANGE>\`.
+  - odaplić metode CalculateAndSaveInstrumentsBaseInfoFromStooqData w projekcie StockHistoryImporter.
 Wymagania:
   - System plików do zapisu pobranych danych, więc np odpalanie w lambdzie odpada.
   - Playwright - for windows worked `npx playwright install`.

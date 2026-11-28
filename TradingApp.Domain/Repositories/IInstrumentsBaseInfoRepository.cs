@@ -4,6 +4,7 @@ using Trading.Domain.Models.Instruments;
 
 public interface IInstrumentsBaseInfoRepository
 {
-    void Add(InstrumentBaseInfo instrumentBaseInfo);
-    IEnumerable<InstrumentBaseInfo> GetAll();
+    Task Add(InstrumentBaseInfo instrumentBaseInfo);
+    Task<List<InstrumentBaseInfo>> GetAll(string? search = null);
+    Task<InstrumentBaseInfo?> GetByTicker(string ticker);
 }

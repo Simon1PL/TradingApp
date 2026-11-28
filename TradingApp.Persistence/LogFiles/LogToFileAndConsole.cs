@@ -1,8 +1,10 @@
-﻿namespace TradingApp.Persistence.LogFiles;
+﻿using Trading.Domain.Constants;
+
+namespace TradingApp.Persistence.LogFiles;
 
 public static class LogToFileAndConsole
 {
-    private static readonly string LogFilePath = Path.Combine("C:\\Users\\sxz04011\\Desktop\\Trade\\TradingApp\\Database\\Logs", $"{AppDomain.CurrentDomain.FriendlyName}_{DateTimeOffset.Now:yyyy-MM-dd}.log");
+    private static readonly string LogFilePath = Path.Combine(MachinePaths.MainDirectoryWithDataPath, "Logs", $"{AppDomain.CurrentDomain.FriendlyName}_{DateTimeOffset.Now:yyyy-MM-dd}.log");
 
     public static void Log(string message, ConsoleColor? color = null)
     {

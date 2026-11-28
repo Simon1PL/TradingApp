@@ -1,3 +1,3 @@
 ﻿namespace Trading.Domain.Models.Instruments;
 
-public record PriceHistory(long Price, DateTimeOffset Date, long MaxPrice, long MinPrice, long StartPrice, long EndPrice);
+public record PriceHistory(Guid InstrumentId, string Ticker, long Volume, DateTimeOffset Date, double MaxPrice, double MinPrice, double StartPrice, double EndPrice);

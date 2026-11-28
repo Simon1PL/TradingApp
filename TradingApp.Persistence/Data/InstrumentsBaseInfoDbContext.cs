@@ -2,8 +2,10 @@
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using Trading.Domain.Models.Instruments;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using System.Reflection;
 using TradingApp.Persistence.Constants;
+using TradingApp.Persistence.Entities.Instruments;
 
 public class InstrumentsBaseInfoDbContext : DbContext
 {
@@ -12,14 +14,38 @@ public class InstrumentsBaseInfoDbContext : DbContext
     {
     }
 
-    public DbSet<InstrumentBaseInfo> InstrumentsBaseInfo => Set<InstrumentBaseInfo>();
+    public DbSet<InstrumentBaseInfoEntity> InstrumentsBaseInfo => Set<InstrumentBaseInfoEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<InstrumentBaseInfo>(entity =>
+        modelBuilder.Entity<InstrumentBaseInfoEntity>(entity =>
         {
             entity.HasKey(x => x.Id);
         });
+
+        modelBuilder.Entity<InstrumentBaseInfoEntity>()
+           .HasIndex(x => x.Ticker)
+           .IsUnique();
+
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            foreach (var property in entityType.GetProperties())
+            {
+                var propertyInfo = property.PropertyInfo;
+
+                if (propertyInfo?.GetCustomAttribute<StringEnumAttribute>() != null)
+                {
+                    var enumType = property.ClrType;
+
+                    var converterType = typeof(EnumToStringConverter<>)
+                        .MakeGenericType(enumType);
+
+                    var converter = (ValueConverter)Activator.CreateInstance(converterType)!;
+
+                    property.SetValueConverter(converter);
+                }
+            }
+        }
     }
 }
 
