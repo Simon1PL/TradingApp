@@ -3,9 +3,9 @@
 public class TradingHistoryRowModel
 {
     public Guid? Id { get; set; }
-    public string Symbol { get; set; }
+    public required string Symbol { get; set; }
     public DateTimeOffset? Date { get; set; }
-    public string TransactionType { get; set; }
+    public required string TransactionType { get; set; }
     public string? OriginalTransactionId { get; set; }
     public string? OriginalTransactionType { get; set; }
     public double Price { get; set; }

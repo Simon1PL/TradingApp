@@ -2,3 +2,6 @@
 
 # S125: Sections of code should not be commented out
 dotnet_diagnostic.S125.severity = none
+
+# CS8321: Local function is declared but never used
+dotnet_diagnostic.CS8321.severity = suggestion

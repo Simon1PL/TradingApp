@@ -40,8 +40,9 @@ Chcemy przechowywać to lokalnie, ale w przyszłości opcja żeby przechowywać 
 
 # 2. Zbieranie danych
 ## 2.0 DB Migrations
+Run this from TradingApp.Persistence:
 `dotnet tool install --global dotnet-ef --version 9.0.16 --verbosity diag --ignore-failed-sources`
-`dotnet ef migrations add <migration_name>`
+`dotnet ef migrations add <migration_name> --context <InstrumentsBaseInfoDbContext or InstrumentsPriceHistoryDbContext`
 ## 2.1 Ceny instrumentów
 Dane pobieramy z `https://stooq.com/db/`. `https://stooq.com/db/h` - dane historyczne.
 Projekt StockHistoryImporter --> Stooq --> DataImporter

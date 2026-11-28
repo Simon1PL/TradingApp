@@ -4,7 +4,7 @@ namespace TradingApp.Persistence.Constants;
 
 public static class SqlLiteDbPaths
 {
-    public static string InstrumentsBaseInfoDBPath = Path.Combine(MachinePaths.MainDirectoryWithDataPath, "InstrumentsBaseInfo.db");
+    public static string InstrumentsBaseInfoDBPath = Path.Combine(MachinePaths.MainTradingAppDirectory, "Database", "InstrumentsBaseInfo.db");
 
-    public static string InstrumentsPriceHistoryDBPath = Path.Combine(MachinePaths.MainDirectoryWithDataPath, "InstrumentsPriceHistory.db");
+    public static string InstrumentsPriceHistoryDBPath = Path.Combine(MachinePaths.MainTradingAppDirectory, "Database", "InstrumentsPriceHistory.db");
 }

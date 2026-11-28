@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Trading.Domain.Constants;
 using Trading.Domain.Enums;
 using Trading.Domain.Models.Instruments;
 using Trading.Domain.Repositories;
@@ -8,9 +9,10 @@ namespace StockHistoryImporter.Stooq;
 
 internal class InstrumentsInfoSaver
 {
-    private const string DailyHistoricalDataDirectory = @"C:\Users\sxz04011\Desktop\Trade\TradingApp\DownloadedFiles\PriceHistory\PerInstrument";
-    private const string DailyCurrentDataDirectory = @"C:\Users\sxz04011\Desktop\Trade\TradingApp\DownloadedFiles\PriceHistory\PerDay";
-    private const string SkippedTickersFile = @"C:\Users\sxz04011\Desktop\Trade\TradingApp\DownloadedFiles\PriceHistory\skipped_tickers.csv";
+    private static readonly string PriceHistoryDirectory = Path.Combine(MachinePaths.MainTradingAppDirectory, "DownloadedFiles", "PriceHistory");
+    private static readonly string DailyHistoricalDataDirectory = Path.Combine(PriceHistoryDirectory, "PerInstrument");
+    private static readonly string DailyCurrentDataDirectory = Path.Combine(PriceHistoryDirectory, "PerDay");
+    private static readonly string SkippedTickersFile = Path.Combine(PriceHistoryDirectory, "skipped_tickers.csv");
     private const string OutputFileName = "instruments.csv";
 
     private readonly IInstrumentsBaseInfoRepository InstrumentsBaseInfoRepository;
@@ -240,8 +242,9 @@ internal class InstrumentsInfoSaver
     /// It saves the data from all files also to InstrumentsBaseInfoRepository (database).
     /// Additionally, it logs all the issues with files and data to console and log file.
     /// </summary>
-    public async Task SaveInstruments(string dailyDataDirectory = DailyHistoricalDataDirectory, string? outputFilePath = null)
+    public async Task SaveInstruments(string? dailyDataDirectory = null, string? outputFilePath = null)
     {
+        dailyDataDirectory ??= DailyHistoricalDataDirectory;
         if (!Directory.Exists(dailyDataDirectory))
             throw new DirectoryNotFoundException($"Directory '{dailyDataDirectory}' was not found.");
         
