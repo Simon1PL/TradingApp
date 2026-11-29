@@ -84,12 +84,12 @@ internal class InstrumentsInfoSaver
                         var newPriceHistory = new PriceHistory(
                             instrumentInfo!.Id,
                             ticker,
-                                long.Parse(lineParts[7].Split('.')[0], CultureInfo.InvariantCulture),
+                                long.Parse(lineParts[8].Split('.')[0], CultureInfo.InvariantCulture),
                             date,
                                 double.Parse(lineParts[5], NumberStyles.Float, CultureInfo.InvariantCulture),
                                 double.Parse(lineParts[6], NumberStyles.Float, CultureInfo.InvariantCulture),
                                 double.Parse(lineParts[4], NumberStyles.Float, CultureInfo.InvariantCulture),
-                                double.Parse(lineParts[8], NumberStyles.Float, CultureInfo.InvariantCulture)
+                                double.Parse(lineParts[7], NumberStyles.Float, CultureInfo.InvariantCulture)
                         );
 
                         var existingPriceHistory = existingPriceHistoryListFromDB.FirstOrDefault(x => x.InstrumentId == instrumentInfo.Id);
