@@ -91,8 +91,11 @@ internal static class DataImporter
             return;
         }
 
+        await captchaElement.ClickAsync();
+        await page.WaitForTimeoutAsync(500); // wait for the captcha to load, is it needed?
         var imageBytes = await captchaElement.ScreenshotAsync();
         var readText = TextFromImageReader.ReadTextFromImage(imageBytes);
+        Console.WriteLine($"Captcha read text: '{readText}'");
         await page.FillAsync("input[name='cpt_t']", readText);
         await page.ClickAsync("input[value='Approve']", new PageClickOptions { Timeout = DefaultClickTimeout });
         var successTask = page.GetByText("Authorization successful!").WaitForAsync();

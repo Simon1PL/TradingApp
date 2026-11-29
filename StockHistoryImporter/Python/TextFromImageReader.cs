@@ -22,14 +22,15 @@ internal static class TextFromImageReader
             dynamic clean = cv2.morphologyEx(thresh, cv2.MORPH_OPEN, kernel);
             
             cv2.imwrite("preprocessed.png", clean); // Optionally persist this preprocessed image for inspection
+            Console.WriteLine("Preprocessed image saved as 'preprocessed.png' for inspection under path {0}.", Directory.GetCurrentDirectory());
 
-            dynamic reader = easyocr.Reader(new string[] { "en" }, gpu: false);
+            dynamic reader = easyocr.Reader(new string[] { "en" }, gpu: true);
             dynamic ocrResults = reader.readtext(clean);
             foreach (dynamic item in ocrResults)
             {
                 // item structure: [bbox, text, confidence]
                 string raw = item[1]?.ToString() ?? string.Empty;
-                if (!float.TryParse(item[2]?.ToString(), out float confidence)) continue;
+                _ = !float.TryParse(item[2]?.ToString(), out float confidence);
                 string normalized = raw.Replace(" ", "").Replace("$", "S").Replace(">", "7").Replace("^", "1");
                 Console.WriteLine($"RAW: '{raw}' CONF: {confidence}");
                 result += normalized;

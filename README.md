@@ -47,10 +47,15 @@ Run this from TradingApp.Persistence:
 Dane pobieramy z `https://stooq.com/db/`. `https://stooq.com/db/h` - dane historyczne.
 Projekt StockHistoryImporter --> Stooq --> DataImporter
   ### Jak zaimportować dane od zera historyczne:
-  - pobrać dane dzienne z `https://stooq.pl/db/h/` plus stworzyć pliki `ticker-name.csv` z danymi z 'Preferred folders structure' znajdującymi się ponieżej na tej stronie.
-  - zapisać pobrane pliki odpowiednio w `TradingApp\DownloadedFiles\PriceHistory\PerInstrument\<COUNTRY>\<EXCHANGE>\`.
-  - odaplić metode CalculateAndSaveInstrumentsBaseInfoFromStooqData w projekcie StockHistoryImporter.
-Wymagania:
+  - Pobrać dane dzienne z `https://stooq.pl/db/h/` plus stworzyć pliki `ticker-name.csv` z danymi z 'Preferred folders structure' znajdującymi się ponieżej na tej stronie.
+  - Zapisać pobrane pliki odpowiednio w `TradingApp\DownloadedFiles\PriceHistory\PerInstrument\<COUNTRY>\<EXCHANGE>\`.
+  - Odaplić metode CalculateAndSaveInstrumentsBaseInfoFromStooqData w projekcie StockHistoryImporter.
+  - Odaplić metode CalculateAndSaveInstrumentsPriceHistoryFromStooqHistoricalData w projekcie StockHistoryImporter. Może ona zająć dużo czasu.
+  ### Uwagi:
+  - Na ten moment pomijamy wszystkie instruments type `funds ...`, `stocks indicators`, `certificates`, `futures`, `options`, `pre-emptive rights`, `stocks indicators`, `stocks intl`, `structured products`, `market`, `cfds` oraz exchange `stooq`. Patrz `TryParseInstrumentType` i `TryParseExchange` w `InstrumentsInfoSaver.cs`. TO DO? może kiedyś na razie nie wydaje się potrzebne.
+  - Brakujące na ten moment instrumenty: wszystkie poza `usa`, `pl` i `world` ze stooq; instrumenty z pliku `TradingApp\DownloadedFiles\PriceHistory\MissingInstrumentsThatAreInHistoricalData.txt`. TO DO: dodać brakujące.
+  ### Wymagania:
+  - .NET 9, Python 3.11 with numpy, cv2, easyocr
   - System plików do zapisu pobranych danych, więc np odpalanie w lambdzie odpada.
   - Playwright - for windows worked `npx playwright install`.
   - Python - skrypt czytający captcha. Paczki: numpy, easyocr. Nie uda się w lambdzie.

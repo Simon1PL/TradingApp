@@ -41,6 +41,20 @@ public class InstrumentsPriceHistoryRepository : IInstrumentsPriceHistoryReposit
         await InstrumentsPriceHistoryDb.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<DateTimeOffset?> GetLatestDate(Guid instrumentId, CancellationToken cancellationToken = default)
+    {
+        // SQLite stores the import's UTC dates as sortable text.
+        var dates = await InstrumentsPriceHistoryDb.Database.SqlQuery<DateTimeOffset>($"""
+            SELECT "Date"
+            FROM "InstrumentsPriceHistory"
+            WHERE "InstrumentId" = {instrumentId}
+            ORDER BY "Date" DESC
+            LIMIT 1
+            """).ToListAsync(cancellationToken);
+
+        return dates.Count == 0 ? null : dates[0];
+    }
+
     public Task<List<PriceHistory>> GetByDate(DateTimeOffset date, IEnumerable<Guid>? instrumentsIds, CancellationToken cancellationToken = default)
     {
         date = new DateTimeOffset(date.Year, date.Month, date.Day, 0, 0, 0, TimeSpan.Zero);

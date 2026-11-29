@@ -13,6 +13,7 @@ public class InstrumentsPriceHistoryDbContext : DbContext
         : base(options)
     {
         this.ChangeTracker.AutoDetectChangesEnabled = false;
+        // this.ChangeTracker.AutoDetectChangesEnabled = true;
     }
 
     public DbSet<PriceHistoryEntity> InstrumentsPriceHistory => Set<PriceHistoryEntity>();

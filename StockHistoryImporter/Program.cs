@@ -1,4 +1,4 @@
-﻿using ExchangeDataHandler.CoinMarketCap;
+using ExchangeDataHandler.CoinMarketCap;
 using ExchangeDataHandler.MyData;
 using ExchangeDataHandler.MyData.AzureContainer;
 using Microsoft.Extensions.Configuration;
@@ -12,13 +12,13 @@ using Trading.Domain.Models.Crypto;
 using Trading.Domain.Repositories;
 using TradingApp.Persistence;
 
-// await CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData(new DateTimeOffset(2026, 6, 9, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 6, 11, 0, 0, 0, TimeSpan.Zero));
-//await TestGettingPrice();
-await CalculateAndSaveInstrumentsBaseInfoFromStooqData();
-//await CalculateAndSaveInstrumentsPriceHistoryFromStooqHistoricalData();
-//await ImportGivenDayFromStooq(DateTimeOffset.UtcNow.AddDays(-1));
-//await CheckIfThereAreAnyDuplicatesInInstrumentsBaseInfo();
-//await GetTop500Cryptos();
+// await CalculateAndSaveInstrumentsBaseInfoFromStooqData();
+// await CheckIfThereAreAnyDuplicatesInInstrumentsBaseInfo();
+// await CalculateAndSaveInstrumentsPriceHistoryFromStooqHistoricalData();
+// await ImportGivenDayFromStooq(DateTimeOffset.UtcNow.AddDays(-1)); // It is used in CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData.
+await CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData(new DateTimeOffset(2026, 11, 26, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 11, 26, 0, 0, 0, TimeSpan.Zero));
+// await TestGettingPrice();
+// await GetTop500Cryptos();
 
 return 0;
 
@@ -32,7 +32,10 @@ static async Task CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData(Date
     var provider = services.BuildServiceProvider();
     var instrumentsInfoSaver = provider.GetRequiredService<InstrumentsInfoSaver>();
 
-    using var pythonRuntimeSession = PythonRuntimeSession.Initialize(@"C:\Python311\python311.dll");
+    // Keep Python alive for this process. Python.NET 3.0.5 uses BinaryFormatter during explicit shutdown, which .NET 9 no longer supports.
+    Runtime.PythonDLL = @"C:\Python311\python311.dll";
+    PythonEngine.Initialize();
+    PythonEngine.BeginAllowThreads();
 
     for (var date = from; date <= (to ?? from); date = date.AddDays(1))
     {
@@ -116,10 +119,8 @@ static async Task CalculateAndSaveInstrumentsBaseInfoFromStooqData()
 
 static async Task ImportGivenDayFromStooq(DateTimeOffset date)
 {
-    // It needs this:
-    //using var pythonRuntimeSession = PythonRuntimeSession.Initialize(@"C:\Python311\python311.dll");
-
-    var directoryWithDownloadedFiles = $@"C:\Users\sxz04011\Desktop\Trade\TradingApp\DownloadedFiles\data\per day\{date:yyyy}";
+    var directoryWithDownloadedFiles = Path.Combine(InstrumentsInfoSaver.DailyCurrentDataDirectory, $"{date:yyyy}");
+    Directory.CreateDirectory(directoryWithDownloadedFiles);
     var fileName = $"{date:yyyyMMdd}_d.txt";
     await DataImporter.ImportUsingPlaywright(date, Path.Combine(directoryWithDownloadedFiles, fileName));
 }
@@ -137,49 +138,4 @@ static async Task GetTop500Cryptos()
     var cryptoList = await new CoinListImporter().Get500CoinsList();
     await dataWriter.SaveCryptoList(cryptoList.Select(x => new Crypto(x.Symbol, x.Name)), default);
     //await new AzureBlobUploader(configuration).UploadFileToGoogleDrive("Files/coinmarketcap_500coins_list.csv", "text/csv");
-}
-
-file sealed class PythonRuntimeSession : IDisposable
-{
-    private readonly IntPtr threadState;
-    private bool disposed;
-
-    private PythonRuntimeSession(IntPtr threadState)
-    {
-        this.threadState = threadState;
-    }
-
-    public static PythonRuntimeSession Initialize(string pythonDllPath)
-    {
-        if (!PythonEngine.IsInitialized)
-        {
-            Runtime.PythonDLL = pythonDllPath;
-            PythonEngine.Initialize();
-        }
-
-        var threadState = PythonEngine.BeginAllowThreads();
-        return new PythonRuntimeSession(threadState);
-    }
-
-    public void Dispose()
-    {
-        if (disposed)
-        {
-            return;
-        }
-
-        try
-        {
-            PythonEngine.EndAllowThreads(threadState);
-        }
-        finally
-        {
-            if (PythonEngine.IsInitialized)
-            {
-                PythonEngine.Shutdown();
-            }
-
-            disposed = true;
-        }
-    }
 }

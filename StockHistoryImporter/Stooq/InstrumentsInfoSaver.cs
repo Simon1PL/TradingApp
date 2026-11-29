@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using System.Globalization;
 using Trading.Domain.Constants;
 using Trading.Domain.Enums;
 using Trading.Domain.Models.Instruments;
@@ -11,7 +12,7 @@ internal class InstrumentsInfoSaver
 {
     private static readonly string PriceHistoryDirectory = Path.Combine(MachinePaths.MainTradingAppDirectory, "DownloadedFiles", "PriceHistory");
     private static readonly string DailyHistoricalDataDirectory = Path.Combine(PriceHistoryDirectory, "PerInstrument");
-    private static readonly string DailyCurrentDataDirectory = Path.Combine(PriceHistoryDirectory, "PerDay");
+    internal static readonly string DailyCurrentDataDirectory = Path.Combine(PriceHistoryDirectory, "PerDay");
     private static readonly string SkippedTickersFile = Path.Combine(PriceHistoryDirectory, "skipped_tickers.csv");
     private const string OutputFileName = "instruments.csv";
 
@@ -57,54 +58,17 @@ internal class InstrumentsInfoSaver
                         var instrumentInfo = await InstrumentsBaseInfoRepository.GetByTicker(ticker);
                         if (instrumentInfo == null)
                         {
-                            if (ticker.StartsWith("OW20") ||
-                                ticker.StartsWith("OW40") ||
-                                ticker.StartsWith("INT") ||
-                                ticker.StartsWith("RCT") ||
-                                ticker.StartsWith("RCF") ||
-                                ticker.StartsWith("BNPP") ||
-                                ticker.StartsWith("SGO") ||
-                                ticker.StartsWith("RBI"))
-                            {
-                                continue;
-                            }
-
-                            if (ticker.Split('.').Length == 2 &&
-                                ticker.Split('.')[0].All(char.IsDigit) &&
-                                ticker.Split('.')[1].Equals("JP", StringComparison.OrdinalIgnoreCase))
-                            {
-                                continue;
-                            }
-
-                            if (ticker.Split('.').Length == 2 &&
-                                ticker.Split('.')[0].All(char.IsDigit) &&
-                                ticker.Split('.')[1].Equals("HK", StringComparison.OrdinalIgnoreCase))
-                            {
-                                continue;
-                            }
-
-                            if (ticker.StartsWith('0') &&
-                                ticker.EndsWith(".UK"))
-                            {
-                                continue;
-                            }
-
                             if (!skippedTickers.Contains(ticker.ToUpper()))
                             {
                                 File.AppendAllText(SkippedTickersFile, ticker.ToUpper() + Environment.NewLine, Encoding.UTF8);
-                                var color = ConsoleColor.Magenta;
-                                if (!ticker.Contains('.') || ticker.EndsWith(".PL") || ticker.EndsWith(".US"))
-                                {
-                                    color = ConsoleColor.Red;
-                                }
-
+                                var color = ConsoleColor.Red;
                                 LogToFileAndConsole.Log($"Instrument with ticker '{ticker}' from file '{file}' was not found in database, skipping it.", color);
                             }
                             
                             continue;
                         }
 
-                        var date = new DateTimeOffset(int.Parse(lineParts[2][0..4]), int.Parse(lineParts[2][4..6]), int.Parse(lineParts[2][6..8]), 0, 0, 0, TimeSpan.Zero);
+                        var date = DateTimeOffset.ParseExact(lineParts[2], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
                         if (date.Date != dateFrom.Date)
                         {
                             //LogToFileAndConsole.Log($"Date parsed from line '{line}' in file '{file}' does not match date from file name, skipping it.", ConsoleColor.Magenta);
@@ -120,12 +84,12 @@ internal class InstrumentsInfoSaver
                         var newPriceHistory = new PriceHistory(
                             instrumentInfo!.Id,
                             ticker,
-                            long.Parse(lineParts[7].Split('.')[0]),
+                                long.Parse(lineParts[7].Split('.')[0], CultureInfo.InvariantCulture),
                             date,
-                            double.Parse(lineParts[5]),
-                            double.Parse(lineParts[6]),
-                            double.Parse(lineParts[4]),
-                            double.Parse(lineParts[8])
+                                double.Parse(lineParts[5], NumberStyles.Float, CultureInfo.InvariantCulture),
+                                double.Parse(lineParts[6], NumberStyles.Float, CultureInfo.InvariantCulture),
+                                double.Parse(lineParts[4], NumberStyles.Float, CultureInfo.InvariantCulture),
+                                double.Parse(lineParts[8], NumberStyles.Float, CultureInfo.InvariantCulture)
                         );
 
                         var existingPriceHistory = existingPriceHistoryListFromDB.FirstOrDefault(x => x.InstrumentId == instrumentInfo.Id);
@@ -137,7 +101,6 @@ internal class InstrumentsInfoSaver
 
                         await InstrumentsPriceHistoryRepository.Update(newPriceHistory, saveChanges: false, cancellationToken);
                         updatedList.Add(newPriceHistory);
-                        //LogToFileAndConsole.Log($"Price history for ticker '{ticker}' and date {dateFrom:yyyy-MM-dd} already exists in database, skipping it.", ConsoleColor.Yellow);
                         continue;
                     }
                     catch (Exception ex)
@@ -147,7 +110,13 @@ internal class InstrumentsInfoSaver
                 }
 
                 await InstrumentsPriceHistoryRepository.AddMany(priceHistoryList, cancellationToken);
-                LogToFileAndConsole.Log($"Data for date {dateFrom:yyyy-MM-dd} uploaded.", ConsoleColor.Green);
+                foreach (var priceHistory in priceHistoryList)
+                    LogToFileAndConsole.Log($"Inserted price history for ticker '{priceHistory.Ticker}' on {dateFrom:yyyy-MM-dd}.", ConsoleColor.Green);
+
+                foreach (var priceHistory in updatedList)
+                    LogToFileAndConsole.Log($"Updated price history for ticker '{priceHistory.Ticker}' on {dateFrom:yyyy-MM-dd}.", ConsoleColor.Green);
+
+                LogToFileAndConsole.Log($"Data for date {dateFrom:yyyy-MM-dd} uploaded ({priceHistoryList.Count} inserted, {updatedList.Count} updated).", ConsoleColor.Green);
             }
             else
             {
@@ -197,6 +166,7 @@ internal class InstrumentsInfoSaver
                         continue;
                     }
 
+                    var latestDate = await InstrumentsPriceHistoryRepository.GetLatestDate(instrumentInfo.Id);
                     using var file = File.OpenRead(txtFile);
                     using var reader = new StreamReader(file);
                     var firstLine = await reader.ReadLineAsync();
@@ -208,18 +178,19 @@ internal class InstrumentsInfoSaver
                         var lineParts = line.Split(',', StringSplitOptions.TrimEntries);
                         try
                         {
-                            var year = int.Parse(lineParts[2][0..4]);
-                            var month = int.Parse(lineParts[2][4..6]);
-                            var day = int.Parse(lineParts[2][6..8]);
+                            var date = DateTimeOffset.ParseExact(lineParts[2], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+                            if (date <= latestDate)
+                                continue;
+
                             priceHistoryList.Add(new PriceHistory(
                                 instrumentInfo.Id,
                                 ticker,
-                                long.Parse(lineParts[8].Split('.')[0]),
-                                new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero),
-                                double.Parse(lineParts[5]),
-                                double.Parse(lineParts[6]),
-                                double.Parse(lineParts[4]),
-                                double.Parse(lineParts[7])
+                                long.Parse(lineParts[8].Split('.')[0], CultureInfo.InvariantCulture),
+                                date,
+                                double.Parse(lineParts[5], NumberStyles.Float, CultureInfo.InvariantCulture),
+                                double.Parse(lineParts[6], NumberStyles.Float, CultureInfo.InvariantCulture),
+                                double.Parse(lineParts[4], NumberStyles.Float, CultureInfo.InvariantCulture),
+                                double.Parse(lineParts[7], NumberStyles.Float, CultureInfo.InvariantCulture)
                             ));
                         }
                         catch (Exception ex)
@@ -227,6 +198,9 @@ internal class InstrumentsInfoSaver
                             LogToFileAndConsole.Log($"Error parsing line '{line}' in file '{txtFile}': {ex.Message}", ConsoleColor.Red);
                         }
                     }
+
+                    if (priceHistoryList.Count == 0)
+                        continue;
 
                     await InstrumentsPriceHistoryRepository.AddMany(priceHistoryList);
                     LogToFileAndConsole.Log($"Saved price history for ticker '{ticker}' from '{txtFile}' to database.", ConsoleColor.Green);
@@ -239,6 +213,7 @@ internal class InstrumentsInfoSaver
     /// It reads the data from downloaded from stooq + data from stooq 'Preferred folders structure' saved in files with names 'ticker-name.csv'.
     /// Then creates new file 'instruments.csv' in each folder with 'ticker-name.csv' file with the following content:
     /// Id,Ticker,Name,Country,Exchange,Type,Path for each correct instrument.
+    /// Path points to the instrument's history file.
     /// It saves the data from all files also to InstrumentsBaseInfoRepository (database).
     /// Additionally, it logs all the issues with files and data to console and log file.
     /// </summary>
@@ -268,7 +243,7 @@ internal class InstrumentsInfoSaver
                 var tickerNameFilePath = Path.Combine(typeDirectory, "ticker-name.csv");
                 if (!File.Exists(tickerNameFilePath))
                 {
-                    LogToFileAndConsole.Log($"File '{tickerNameFilePath}' was not found, skipping.");
+                    LogToFileAndConsole.Log($"File '{tickerNameFilePath}' was not found, skipping.", ConsoleColor.Magenta);
                     continue;
                 }
 
@@ -315,6 +290,7 @@ internal class InstrumentsInfoSaver
 
                     var matchingHistoricalFiles = Directory
                         .EnumerateFiles(typeDirectory, $"{ticker}.txt", SearchOption.AllDirectories)
+                        .OrderBy(file => file, StringComparer.Ordinal)
                         .ToList();
 
                     if (matchingHistoricalFiles.Count == 0)
@@ -328,10 +304,10 @@ internal class InstrumentsInfoSaver
                         continue;
                     }
 
-                    var id = Guid.NewGuid();
-                    var path = tickerNameFilePath.Replace(dailyDataDirectory, string.Empty).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    var path = Path.GetRelativePath(dailyDataDirectory, matchingHistoricalFiles[0]);
+                    var instrument = new InstrumentBaseInfo(Guid.NewGuid(), ticker, name, countryEnum, exchangeEnum, typeEnum, path);
+                    var id = await InstrumentsBaseInfoRepository.AddOrUpdate(instrument);
                     rows.Add(ToCsvLine(id.ToString(), ticker, name, country, exchange, type, path));
-                    await InstrumentsBaseInfoRepository.Add(new InstrumentBaseInfo(id, ticker, name, countryEnum, exchangeEnum, typeEnum, path));
                 }
 
                 await File.WriteAllLinesAsync(outputPath, rows, Encoding.UTF8);
