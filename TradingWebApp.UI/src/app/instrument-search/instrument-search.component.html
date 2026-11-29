@@ -1,0 +1,101 @@
+<section class="mx-auto max-w-6xl space-y-5 px-2 py-3">
+    <form class="max-w-xl" (submit)="search(query.value, $event)">
+        <label for="instrument-query" class="mb-2 block font-semibold">Search instruments</label>
+        <div class="flex gap-2">
+            <input pInputText #query id="instrument-query" type="search" required maxlength="100"
+                placeholder="Ticker or name" class="min-w-0 flex-1" />
+            <p-button type="submit" label="Search" icon="pi pi-search" />
+        </div>
+    </form>
+    <p role="status">{{ searchStatus }}</p>
+
+    @if (results.length) {
+        <p class="text-sm">Sorted by latest daily traded value (close × volume, in each instrument’s trading currency).</p>
+        <div class="grid gap-5 md:grid-cols-[minmax(13rem,1fr)_3fr]">
+            <ul aria-label="Matching instruments" class="max-h-[32rem] space-y-1 overflow-auto">
+                @for (instrument of results; track instrument.id) {
+                    <li>
+                        <button type="button" (click)="select(instrument)"
+                            [attr.aria-pressed]="selected?.id === instrument.id"
+                            class="w-full rounded border border-slate-300 px-3 py-2 text-left hover:border-cyan-500 aria-pressed:border-cyan-500 dark:border-slate-600 dark:aria-pressed:border-cyan-500">
+                            <strong>{{ instrument.ticker }}</strong>
+                            <span class="block text-sm">{{ instrument.name }}</span>
+                            <span class="block text-sm opacity-75">
+                                @if (instrument.tradedValue !== null) {
+                                    Traded value {{ instrument.tradedValue | number:'1.0-2' }}
+                                } @else {
+                                    Traded value unavailable
+                                }
+                            </span>
+                        </button>
+                    </li>
+                }
+            </ul>
+            @if (selected; as instrument) {
+                <article class="min-w-0 space-y-4 rounded-lg border border-slate-300 p-4 dark:border-slate-600">
+                    <header>
+                        <h1 class="text-xl font-semibold">{{ instrument.name }}</h1>
+                        <p>{{ instrument.ticker }}</p>
+                    </header>
+                    <dl class="flex flex-wrap gap-x-8 gap-y-2">
+                        <div><dt class="text-sm opacity-75">Exchange</dt><dd>{{ instrument.exchange }}</dd></div>
+                        <div><dt class="text-sm opacity-75">Country</dt><dd>{{ instrument.country }}</dd></div>
+                        <div><dt class="text-sm opacity-75">Type</dt><dd>{{ instrument.type }}</dd></div>
+                    </dl>
+                    <div>
+                        <h2 class="font-semibold">Daily closing price</h2>
+                        <p role="status">{{ historyStatus }}</p>
+                        @if (history(); as prices) {
+                            @if (prices.length) {
+                                <canvas #chart width="900" height="310" class="block h-auto w-full"
+                                    role="img" [attr.aria-label]="'Daily closing price chart for ' + instrument.ticker"></canvas>
+                                <div class="flex flex-wrap justify-between gap-2 text-sm">
+                                    <span>{{ prices[0].date }} to {{ prices[prices.length - 1].date }}</span>
+                                    <span>Last close {{ prices[prices.length - 1].close | number:'1.0-8' }}</span>
+                                </div>
+                            }
+                        }
+                        @if (skippedPrices.length) {
+                            <details class="mt-4">
+                                <summary class="cursor-pointer font-medium">
+                                    Skipped {{ skippedPrices.length }} daily records with invalid closing prices
+                                </summary>
+                                <div class="mt-2 overflow-x-auto">
+                                    <table class="w-full text-left text-sm">
+                                        <caption class="sr-only">Stored values for skipped days</caption>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col" class="p-2">Date</th>
+                                                <th scope="col" class="p-2">Ticker</th>
+                                                <th scope="col" class="p-2">Open</th>
+                                                <th scope="col" class="p-2">High</th>
+                                                <th scope="col" class="p-2">Low</th>
+                                                <th scope="col" class="p-2">Close</th>
+                                                <th scope="col" class="p-2">Volume</th>
+                                                <th scope="col" class="p-2">Instrument ID</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (row of skippedPrices; track $index) {
+                                                <tr class="border-t border-slate-300 dark:border-slate-600">
+                                                    <td class="p-2 whitespace-nowrap">{{ row.date }}</td>
+                                                    <td class="p-2">{{ row.ticker }}</td>
+                                                    <td class="p-2">{{ row.open }}</td>
+                                                    <td class="p-2">{{ row.high }}</td>
+                                                    <td class="p-2">{{ row.low }}</td>
+                                                    <td class="p-2">{{ row.close }}</td>
+                                                    <td class="p-2">{{ row.volume | number }}</td>
+                                                    <td class="p-2">{{ row.instrumentId }}</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </details>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>

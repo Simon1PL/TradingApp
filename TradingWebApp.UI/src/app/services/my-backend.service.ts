@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { Trade } from '../models/tradeModels';
+import { CatalogInstrument, DailyClose, SkippedPrice } from '../models/instrumentModels';
 
 @Injectable({
   providedIn: 'root'
@@ -10,6 +11,18 @@ export class MyBackendService {
   private static readonly backendUrl: string = 'http://localhost:7137/api/'; // https://azurefunctionstradingapp.azurewebsites.net/api/
 
   constructor(private http: HttpClient) { }
+
+  searchInstruments(query: string) {
+    return this.http.get<CatalogInstrument[]>(`${MyBackendService.backendUrl}instruments`, {
+      params: { q: query },
+    });
+  }
+
+  getInstrumentHistory(id: string) {
+    return this.http.get<{ prices: DailyClose[]; skipped: SkippedPrice[] }>(
+      `${MyBackendService.backendUrl}instruments/${encodeURIComponent(id)}/history`,
+    );
+  }
 
   async getXTBLeverageTable(): Promise<string[]> {
     try {

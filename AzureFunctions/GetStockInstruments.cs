@@ -77,16 +77,14 @@ public class GetStockInstruments
             }
 
             await response.WriteAsJsonAsync(instruments);
+            return response;
         }
 
-        do
-        {
-            var content = await reader.ReadLineAsync();
-        }
-        while (content != null && !content.StartsWith("Id,Symbol,Name,Slug,Rank"));
-
-        var instrument = lines
-            .Skip(1) // skip header line
+        var contentWithHeader = await reader.ReadToEndAsync();
+        var matchingInstruments = contentWithHeader
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .SkipWhile(line => !line.StartsWith("Id,Symbol,Name,Slug,Rank", StringComparison.Ordinal))
+            .Skip(1)
             .Select(line => line.Split(','))
             .Where(parts => parts.Length >= 5 && parts[1].Equals(symbol, StringComparison.OrdinalIgnoreCase))
             .Select(parts => new { Id = parts[0], Symbol = parts[1], Name = parts[2], Slug = parts[3], Rank = parts[4] })
@@ -98,8 +96,7 @@ public class GetStockInstruments
             return response;
         }
 
-        response.StatusCode = HttpStatusCode.OK;
-        response.Headers.Add("Content-Type", "application/json; charset=utf-8");
+        await response.WriteAsJsonAsync(matchingInstruments);
         return response;
     }
 }

@@ -10,10 +10,14 @@
 - [3. Podatek](#3-podatek)
 - [4. Logowanie, nie potrzebne dopóki przechowywujemy dane usera lokalnie](#4-logowanie-nie-potrzebne-dopóki-przechowywujemy-dane-usera-lokalnie)
 - [5. Notatki i tier lista spółek, w przyszłości, współdzielenie?](#5-notatki-i-tier-lista-spółek-w-przyszłości-współdzielenie)
+- [6. Uruchamianie lokalne](#6-uruchamianie-lokalne)
+  - [6.1 Backend (BE)](#61-backend-be)
+  - [6.2 Frontend (FE)](#62-frontend-fe)
 - [Słownik](#słownik)
 
 
 TO DO:
+Nasdaq dodac: ANT.US, SPCX.US
 nadpisywac dane nowymi plikami az do godziny po 12 kolejnego dnia.
 biezaca cena co 15 min?
 
@@ -73,6 +77,29 @@ var cryptoList = await new CoinListImporter().Get500CoinsList();
 # 4. Logowanie, nie potrzebne dopóki przechowywujemy dane usera lokalnie
 
 # 5. Notatki i tier lista spółek, w przyszłości, współdzielenie? 
+
+# 6. Uruchamianie lokalne
+## 6.1 Backend (BE)
+Zainstaluj .NET 8 SDK i Azure Functions Core Tools v4. 
+W osobnym terminalu uruchom Azurite, którego host Functions używa zgodnie z ustawieniem `AzureWebJobsStorage=UseDevelopmentStorage=true` w `AzureFunctions/local.settings.json`.
+Endpointy korzystające z Azure Blob Storage nadal wymagają dostępu do skonfigurowanego konta i danych w Azure.
+```powershell
+npx --yes azurite --location "$env:TEMP/tradingapp-azurite-data"
+```
+Osobny terminal:
+```
+cd AzureFunctions
+func start --port 7137
+```
+API jest dostępne pod adresem `http://localhost:7137/api/`.
+## 6.2 Frontend (FE)
+Zainstaluj Node.js 22 z npm.
+```
+cd TradingWebApp.UI
+npm ci
+npm start
+```
+Otwórz [http://localhost:4200/](http://localhost:4200/). Frontend wysyła zapytania do lokalnego API na porcie 7137.
 
 # Słownik
 - instrument / trade instrument - firma/waluta/kryptowaluta np. Microsoft, Bitcoin, USD

@@ -4,6 +4,32 @@ import { Trade } from './tradeModels';
 import { PositionsStats } from "./statModels";
 import { getHoursAmountFromDate } from '../helpers/tradeHelper';
 
+export interface CatalogInstrument {
+    id: string;
+    ticker: string;
+    name: string;
+    country: string;
+    exchange: string;
+    type: string;
+    tradedValue: number | null;
+}
+
+export interface DailyClose {
+    date: string;
+    close: number;
+}
+
+export interface SkippedPrice {
+    instrumentId: string;
+    ticker: string;
+    date: string;
+    open: string;
+    high: string;
+    low: string;
+    close: string;
+    volume: number;
+}
+
 export class TradeInstrument {
     readonly symbol: string;
     readonly accountId?: string; // can be null if its not for specific account
