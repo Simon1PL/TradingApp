@@ -12,10 +12,6 @@ public class GetStockInstruments
 {
     private readonly ILogger _logger;
     private readonly IConfiguration _configuration;
-    private static readonly string[] AllowedOrigins =
-    [
-        "https://simon1pl.github.io",
-    ];
 
     public GetStockInstruments(ILoggerFactory loggerFactory, IConfiguration configuration)
     {
@@ -29,12 +25,7 @@ public class GetStockInstruments
         _logger.LogInformation("C# HTTP trigger function processed a request.");
         var response = req.CreateResponse(HttpStatusCode.OK);
 
-        req.Headers.TryGetValues("Origin", out var headers);
-        string? origin = headers?.FirstOrDefault();
-        // if (AllowedOrigins.Contains(origin))
-        // {
-        response.Headers.Add("Access-Control-Allow-Origin", origin);
-        // }
+        CorsHeaders.Apply(req, response);
 
         if (req.Method == "OPTIONS")
         {

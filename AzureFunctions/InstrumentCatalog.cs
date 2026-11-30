@@ -119,11 +119,8 @@ public class InstrumentCatalog(IConfiguration configuration, ILogger<InstrumentC
         HttpRequestData request, string database, Func<HttpResponseData, Task> read)
     {
         var response = request.CreateResponse(HttpStatusCode.OK);
-        if (request.Headers.TryGetValues("Origin", out var origins) &&
-            origins.FirstOrDefault() is "http://localhost:4200" or "http://127.0.0.1:4200" or "https://simon1pl.github.io")
+        if (CorsHeaders.Apply(request, response))
         {
-            response.Headers.Add("Access-Control-Allow-Origin", origins.First());
-            response.Headers.Add("Vary", "Origin");
             response.Headers.Add("Access-Control-Allow-Methods", "GET, OPTIONS");
         }
 

@@ -9,10 +9,6 @@ namespace AzureFunctions;
 public class GetTradingHistory
 {
     private readonly ILogger _logger;
-    private static readonly string[] AllowedOrigins =
-    [
-        "https://simon1pl.github.io",
-    ];
 
     public GetTradingHistory(ILoggerFactory loggerFactory)
     {
@@ -25,12 +21,7 @@ public class GetTradingHistory
         _logger.LogInformation("C# HTTP trigger function processed a request.");
         var response = req.CreateResponse(HttpStatusCode.OK);
 
-        req.Headers.TryGetValues("Origin", out var headers);
-        string? origin = headers?.FirstOrDefault();
-        // if (AllowedOrigins.Contains(origin))
-        // {
-        response.Headers.Add("Access-Control-Allow-Origin", origin);
-        // }
+        CorsHeaders.Apply(req, response);
 
         if (req.Method == "OPTIONS")
         {

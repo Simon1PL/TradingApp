@@ -16,10 +16,6 @@ namespace AzureFunctions;
 public class GetXTBLeverageTable
 {
     private readonly ILogger _logger;
-    private static readonly string[] AllowedOrigins =
-    [
-        "https://simon1pl.github.io",
-    ];
 
     public GetXTBLeverageTable(ILoggerFactory loggerFactory)
     {
@@ -31,12 +27,7 @@ public class GetXTBLeverageTable
     {
         var response = req.CreateResponse(HttpStatusCode.OK);
 
-        req.Headers.TryGetValues("Origin", out var headers);
-        string? origin = headers?.FirstOrDefault();
-        // if (AllowedOrigins.Contains(origin))
-        // {
-        response.Headers.Add("Access-Control-Allow-Origin", origin);
-        // }
+        CorsHeaders.Apply(req, response);
 
         if (req.Method == "OPTIONS")
         {
@@ -59,8 +50,8 @@ public class GetXTBLeverageTable
         {
             var error = $"No link 'Tabela zabezpieczeñ rozliczeniowych' found on {pageUrl}";
             _logger.LogInformation(error);
-            var errorResponse = req.CreateResponse(HttpStatusCode.InternalServerError);
-            await errorResponse.WriteAsJsonAsync(error);
+            response.StatusCode = HttpStatusCode.InternalServerError;
+            await response.WriteAsJsonAsync(error);
             return response;
         }
 
