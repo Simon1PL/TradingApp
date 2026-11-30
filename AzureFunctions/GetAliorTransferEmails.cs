@@ -128,6 +128,14 @@ public class GetAliorTransferEmails(ILogger<GetAliorTransferEmails> logger)
             }
         }
 
+        if (title is not null)
+        {
+            var suffix = title.IndexOf("od:", StringComparison.OrdinalIgnoreCase);
+            if (suffix >= 0)
+                title = title[..suffix];
+            title = Regex.Replace(title, @"\s+", "");
+        }
+
         return new TransferEmail(title, amount);
     }
 
