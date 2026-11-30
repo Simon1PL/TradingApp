@@ -33,9 +33,17 @@ public class GetAliorTransferEmails(ILogger<GetAliorTransferEmails> logger)
 
     [Function(nameof(GetAliorTransferEmails))]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "get", Route = "alior/transfer-emails")] HttpRequestData request,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", "options", Route = "alior/transfer-emails")] HttpRequestData request,
         CancellationToken cancellationToken)
     {
+        if (request.Method == "OPTIONS")
+        {
+            var preflight = request.CreateResponse(HttpStatusCode.NoContent);
+            if (CorsHeaders.Apply(request, preflight))
+                preflight.Headers.Add("Access-Control-Allow-Methods", "GET, OPTIONS");
+            return preflight;
+        }
+
         var clientId = Environment.GetEnvironmentVariable("AliorGmailClientId");
         var clientSecret = Environment.GetEnvironmentVariable("AliorGmailClientSecret");
         var refreshToken = Environment.GetEnvironmentVariable("AliorGmailRefreshToken");
@@ -158,6 +166,7 @@ public class GetAliorTransferEmails(ILogger<GetAliorTransferEmails> logger)
     private static async Task<HttpResponseData> Respond(HttpRequestData request, HttpStatusCode status, object body)
     {
         var response = request.CreateResponse(status);
+        CorsHeaders.Apply(request, response);
         response.Headers.Add("Cache-Control", "no-store");
         response.Headers.Add("Content-Type", "application/json; charset=utf-8");
         await JsonSerializer.SerializeAsync(response.Body, body, ResponseJson);
