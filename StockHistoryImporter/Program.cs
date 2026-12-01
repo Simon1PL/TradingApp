@@ -16,7 +16,7 @@ using TradingApp.Persistence;
 // await CheckIfThereAreAnyDuplicatesInInstrumentsBaseInfo();
 // await CalculateAndSaveInstrumentsPriceHistoryFromStooqHistoricalData();
 // await ImportGivenDayFromStooq(DateTimeOffset.UtcNow.AddDays(-1)); // It is used in CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData.
-await CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData(new DateTimeOffset(2026, 11, 29, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
+await CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
 // await TestGettingPrice();
 // await GetTop500Cryptos();
 
@@ -121,8 +121,34 @@ static async Task ImportGivenDayFromStooq(DateTimeOffset date)
 {
     var directoryWithDownloadedFiles = Path.Combine(InstrumentsInfoSaver.DailyCurrentDataDirectory, $"{date:yyyy}");
     Directory.CreateDirectory(directoryWithDownloadedFiles);
-    var fileName = $"{date:yyyyMMdd}_d.txt";
-    await DataImporter.ImportUsingPlaywright(date, Path.Combine(directoryWithDownloadedFiles, fileName));
+    var filePath = Path.Combine(directoryWithDownloadedFiles, $"{date:yyyyMMdd}_d.txt");
+    const int maxRetries = 3;
+    var timeout = TimeSpan.FromSeconds(30);
+    for (var retry = 0; ; retry++)
+    {
+        using var cancellation = new CancellationTokenSource(timeout);
+        var temporaryPath = $"{filePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await DataImporter.ImportUsingPlaywright(date, temporaryPath, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            File.Move(temporaryPath, filePath, overwrite: true);
+            return;
+        }
+        catch (Exception ex) when (retry < maxRetries)
+        {
+            var reason = cancellation.IsCancellationRequested ? "Timed out after 30 seconds" : ex.Message;
+            Console.WriteLine($"Stooq import for {date:yyyy-MM-dd} failed: {reason}. Retrying ({retry + 1}/{maxRetries}).");
+        }
+        catch (Exception ex) when (cancellation.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Stooq import for {date:yyyy-MM-dd} timed out after 30 seconds.", ex);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
+    }
 }
 
 static async Task GetTop500Cryptos()

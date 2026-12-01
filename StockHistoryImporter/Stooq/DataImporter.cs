@@ -12,7 +12,7 @@ internal static class DataImporter
     private const string StooqSetFileContentUrl = $"{StooqMainPageUrl}c/";
     private const int DefaultClickTimeout = 2000;
 
-    public static async Task ImportUsingPlaywright(DateTimeOffset date, string filePath)
+    public static async Task ImportUsingPlaywright(DateTimeOffset date, string filePath, CancellationToken cancellationToken)
     {
         var chromePath = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
         var userDataDir = @"C:\temp\chrome-profile";
@@ -22,49 +22,64 @@ internal static class DataImporter
             Arguments = $"--remote-debugging-port=9322 --user-data-dir=\"{userDataDir}\" --start-maximized",
         };
 
+        cancellationToken.ThrowIfCancellationRequested();
         using var browserProcess = Process.Start(processInfo);
-        using var playwright = await Playwright.CreateAsync();
-        var browser = await playwright.Chromium.ConnectOverCDPAsync("http://localhost:9322");
-        var context = browser.Contexts[0];
-        var page = await context.NewPageAsync();
-
-        await page.GotoAsync(StooqMainPageUrl);
-        await AcceptCookies(page);
-        var downloadDailyButtonText = date.ToString("MMdd") + "_d";
-        Console.WriteLine($"Clicking button with text '{downloadDailyButtonText}'.");
-        await page.ClickAsync($"a:has-text(\"{downloadDailyButtonText}\")", new PageClickOptions { Timeout = DefaultClickTimeout });
-        await page.FillCaptcha();
-
-        await page.ClickAsync($"a:has-text(\"Setting Files Content\")", new PageClickOptions { Timeout = DefaultClickTimeout });
-        await page.ClickAsync($"a:has-text(\"Select All\")", new PageClickOptions { Timeout = DefaultClickTimeout });
-        await page.ClickAsync($"input:has-text(\"Save configuration\")", new PageClickOptions { Timeout = DefaultClickTimeout });
-        //await SendStooqSetFileContentRequestPlaywright(context);
-
-        await SendStooqGetDataRequestPlaywright(date, filePath, context);
-
-        var cookies = await context.CookiesAsync();
-        // only needed cookies, without this we can get 400 Bad Request from stooq because of too big headers size
-        var neededCookies = new[] { "uid", "FCCDCF", "cookie_uu", "_gid", "__gads", "__gpi", "__eoi", "PHPSESSID", "_ga", "_ga_MLFKCBGX9C", "FCNEC", "privacy" };
-        cookies = [.. cookies.Where(x => neededCookies.Contains(x.Name))];
-        var cookieHeader = string.Join("; ", cookies.Select(x => $"{x.Name}={x.Value}"));
-        await page.CloseAsync();
-        await browser.CloseAsync();
         try
         {
-            browserProcess!.CloseMainWindow();
-            await browserProcess.WaitForExitAsync();
-            browserProcess!.Close();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error closing browser: {ex.Message}");
-            // ignore, browser will be open
-        }
+            using var playwright = await Playwright.CreateAsync();
+            using var cancelPlaywright = cancellationToken.Register(playwright.Dispose);
+            var browser = await playwright.Chromium.ConnectOverCDPAsync("http://localhost:9322");
+            var context = browser.Contexts[0];
+            var page = await context.NewPageAsync();
 
-        return;
-        using var http = new HttpClient();
-        await SendStooqSetFileContentRequest(http, cookieHeader);
-        await SendStooqGetDataRequest(date, filePath, http, cookieHeader);
+            await page.GotoAsync(StooqMainPageUrl);
+            await AcceptCookies(page);
+            var downloadDailyButtonText = date.ToString("MMdd") + "_d";
+            Console.WriteLine($"Clicking button with text '{downloadDailyButtonText}'.");
+            await page.ClickAsync($"a:has-text(\"{downloadDailyButtonText}\")", new PageClickOptions { Timeout = DefaultClickTimeout });
+            await page.FillCaptcha();
+
+            await page.ClickAsync($"a:has-text(\"Setting Files Content\")", new PageClickOptions { Timeout = DefaultClickTimeout });
+            await page.ClickAsync($"a:has-text(\"Select All\")", new PageClickOptions { Timeout = DefaultClickTimeout });
+            await page.ClickAsync($"input:has-text(\"Save configuration\")", new PageClickOptions { Timeout = DefaultClickTimeout });
+            //await SendStooqSetFileContentRequestPlaywright(context);
+
+            await SendStooqGetDataRequestPlaywright(date, filePath, context, cancellationToken);
+
+            var cookies = await context.CookiesAsync();
+            // only needed cookies, without this we can get 400 Bad Request from stooq because of too big headers size
+            var neededCookies = new[] { "uid", "FCCDCF", "cookie_uu", "_gid", "__gads", "__gpi", "__eoi", "PHPSESSID", "_ga", "_ga_MLFKCBGX9C", "FCNEC", "privacy" };
+            cookies = [.. cookies.Where(x => neededCookies.Contains(x.Name))];
+            var cookieHeader = string.Join("; ", cookies.Select(x => $"{x.Name}={x.Value}"));
+            await page.CloseAsync();
+            await browser.CloseAsync();
+            if (browserProcess is { HasExited: false })
+            {
+                browserProcess.CloseMainWindow();
+                await browserProcess.WaitForExitAsync(cancellationToken);
+            }
+
+            return;
+            using var http = new HttpClient();
+            await SendStooqSetFileContentRequest(http, cookieHeader);
+            await SendStooqGetDataRequest(date, filePath, http, cookieHeader);
+        }
+        finally
+        {
+            if (browserProcess is { HasExited: false })
+            {
+                try
+                {
+                    browserProcess.Kill(entireProcessTree: true);
+                }
+                catch (InvalidOperationException) when (browserProcess.HasExited)
+                {
+                    // Chrome exited between the check and the kill.
+                }
+
+                await browserProcess.WaitForExitAsync();
+            }
+        }
     }
 
     private static async Task AcceptCookies(IPage page)
@@ -173,7 +188,8 @@ internal static class DataImporter
     private static async Task SendStooqGetDataRequestPlaywright(
         DateTimeOffset date,
         string filePath,
-        IBrowserContext context)
+        IBrowserContext context,
+        CancellationToken cancellationToken)
     {
         var dateString = date.ToString("yyyyMMdd");
 
@@ -188,7 +204,7 @@ internal static class DataImporter
         Console.WriteLine(
             $"Stooq GetData for date '{date:yyyy-MM-dd}' response: {response.Status} '{preview}'");
 
-        await File.WriteAllBytesAsync(filePath, bytes);
+        await File.WriteAllBytesAsync(filePath, bytes, cancellationToken);
 
         if (bytes.Length < 2 * 1024 * 1024 && date.DayOfWeek != DayOfWeek.Saturday && date.DayOfWeek != DayOfWeek.Sunday)
         {
