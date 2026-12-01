@@ -16,7 +16,7 @@ using TradingApp.Persistence;
 // await CheckIfThereAreAnyDuplicatesInInstrumentsBaseInfo();
 // await CalculateAndSaveInstrumentsPriceHistoryFromStooqHistoricalData();
 // await ImportGivenDayFromStooq(DateTimeOffset.UtcNow.AddDays(-1)); // It is used in CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData.
-await CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData(new DateTimeOffset(2026, 05, 20, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 06, 27, 0, 0, 0, TimeSpan.Zero));
+await CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData(new DateTimeOffset(2026, 11, 29, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
 // await TestGettingPrice();
 // await GetTop500Cryptos();
 
@@ -39,8 +39,8 @@ static async Task CalculateAndSaveInstrumentsPriceHistoryFromStooqDailyData(Date
 
     for (var date = from; date <= (to ?? from); date = date.AddDays(1))
     {
-        // Console.WriteLine($"Downloading file for {date:yyyy-MM-dd}...");
-        // await ImportGivenDayFromStooq(date);
+        Console.WriteLine($"Downloading file for {date:yyyy-MM-dd}...");
+        await ImportGivenDayFromStooq(date);
     }
 
     await instrumentsInfoSaver.SaveDailyPriceHistoryFromStooqDailyData(from, to);

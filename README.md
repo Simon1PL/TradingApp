@@ -80,7 +80,7 @@ var cryptoList = await new CoinListImporter().Get500CoinsList();
 
 # 6. Uruchamianie lokalne
 ## 6.1 Backend (BE)
-Zainstaluj .NET 8 SDK i Azure Functions Core Tools v4. 
+Zainstaluj .NET 9 SDK i Azure Functions Core Tools v4.
 W osobnym terminalu uruchom Azurite, którego host Functions używa zgodnie z ustawieniem `AzureWebJobsStorage=UseDevelopmentStorage=true` w `AzureFunctions/local.settings.json`.
 Endpointy korzystające z Azure Blob Storage nadal wymagają dostępu do skonfigurowanego konta i danych w Azure.
 ```powershell
@@ -89,7 +89,7 @@ npx --yes azurite --location "$env:TEMP/tradingapp-azurite-data"
 Osobny terminal:
 ```
 cd AzureFunctions
-func start --port 7137
+dotnet run --framework net9.0 -- --port 7137
 ```
 API jest dostępne pod adresem `http://localhost:7137/api/`.
 ## 6.2 Frontend (FE)
